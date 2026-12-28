@@ -1,0 +1,62 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Penjual DailyKas</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:520px;margin:0 auto;padding:16px;background:#eaf3ff;color:#1d2433}
+.c{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;overflow-wrap:anywhere}
+input,button{font:inherit;box-sizing:border-box;border-radius:12px;padding:12px}
+input{display:block;width:100%;margin-top:8px;border:1px solid #cfdcf2;font-size:16px}
+button{border:2px solid #1668e0;background:#fff;color:#1668e0;font-weight:700;margin-top:8px;cursor:pointer}
+.w{width:100%}.main{background:#1668e0;color:#fff}.r{display:flex;gap:8px}.r button{flex:1;padding:10px 4px}
+.off{color:#b3261e}.on{color:#0e7a43}.msg{color:#b3261e;font-weight:700}</style>
+<h2>Halaman Penjual DailyKas</h2><div id="v"></div>
+<script src="config.js"></script>
+<script>
+const CFG=window.DK,DAY=86400000,$=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let tok='',email='',list={},note='';
+async function api(u,o){const r=await fetch(u,Object.assign({cache:'no-store'},o)),j=await r.json().catch(()=>null);if(!r.ok){const e=new Error((j&&j.error&&(j.error.message||j.error))||r.status);e.status=r.status;throw e}return j}
+const url=p=>CFG.db+'/dk/'+p+'.json?auth='+encodeURIComponent(tok);
+const tgl=ms=>new Date(ms).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+const ends=s=>Math.max((s.start||0)+CFG.hariCoba*DAY,s.until||0);
+function rules(){
+  const A="auth.token.email === '"+email.replace(/'/g,'')+"'",ON="(root.child('dk/sub/'+$uid+'/start').val() + "+CFG.hariCoba*DAY+" > now || root.child('dk/sub/'+$uid+'/until').val() > now)",me="auth != null && auth.uid === $uid";
+  return JSON.stringify({rules:{users:{$uid:{'.read':me,'.write':me}},dk:{
+    sub:{'.read':'auth != null && '+A,$uid:{
+      '.read':'auth != null && (auth.uid === $uid || '+A+')',
+      '.write':'auth != null && ('+A+' || (auth.uid === $uid && !data.exists() && newData.exists()))',
+      '.validate':"newData.hasChildren(['email','start'])",
+      email:{'.validate':'newData.val() === auth.token.email || '+A},
+      name:{'.write':me+' && data.parent().exists()','.validate':'newData.isString() && newData.val().length <= 40'},
+      start:{'.validate':'newData.val() === now || '+A},
+      until:{'.validate':A+' && newData.isNumber()'},
+      $other:{'.validate':false}}},
+    data:{$uid:{'.read':me+' && '+ON,'.write':me+' && (!newData.exists() || '+ON+')'}}}}},null,2);
+}
+function loginView(){$('#v').innerHTML=`<div class="c">Masuk dengan akun Firebase milik Anda (penjual).<input id="e" type="email" placeholder="Email"><input id="p" type="password" placeholder="Password"><p class="msg" id="m"></p><button class="w main" data-x="in">Masuk</button></div>`}
+function view(){
+  const rows=Object.entries(list).sort((a,b)=>(b[1].start||0)-(a[1].start||0));
+  $('#v').innerHTML=`<div class="c"><b>Aturan database</b><div>Sekali saja: salin, lalu tempel di Firebase → Realtime Database → Rules → Publish.</div><button class="w" data-x="salin">Salin Rules</button><textarea id="rt" readonly style="width:100%;height:80px;margin-top:8px">${esc(rules())}</textarea></div>
+  <button class="w" data-x="muat">Muat ulang daftar</button><p class="msg">${esc(note)}</p><p><b>${rows.length} pengguna</b></p>`+
+  rows.map(([id,s])=>{const on=ends(s)>Date.now();return`<div class="c"><b>${esc(s.name||'-')}</b><div>${esc(s.email||'')}</div>
+  <div class="${on?'on':'off'}">${on?(s.until>Date.now()?'Berlangganan':'Coba gratis')+' sampai '+tgl(ends(s)):'Habis sejak '+tgl(ends(s))}</div>
+  <div class="r"><button data-x="bln" data-id="${esc(id)}">+1 bulan</button><button data-x="thn" data-id="${esc(id)}">+1 tahun</button><button data-x="off" data-id="${esc(id)}">Matikan</button></div></div>`}).join('');
+}
+async function load(){note='';try{list=await api(url('sub'))||{}}catch(e){list={};note=e.status==401||e.status==403?'Belum bisa membaca daftar. Pasang Rules di atas dulu, lalu Muat ulang.':'Gagal memuat. Cek internet.'}view()}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,id=b.dataset.id;
+  if(x=='in'){
+    b.disabled=true;
+    try{const j=await api('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+CFG.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('#e').value.trim(),password:$('#p').value,returnSecureToken:true})});tok=j.idToken;email=j.email;await load()}
+    catch(x){b.disabled=false;$('#m').textContent='Email atau password salah, atau tidak ada internet.'}
+    return}
+  if(x=='muat')return load();
+  if(x=='salin'){const t=$('#rt');t.select();try{await navigator.clipboard.writeText(t.value)}catch(_){document.execCommand('copy')}b.textContent='Tersalin';return}
+  const s=list[id],who=s.name||s.email,n=x=='bln'?30:365;
+  if(!confirm(x=='off'?'Matikan akses '+who+'?':'Tambah '+(x=='bln'?'1 bulan':'1 tahun')+' untuk '+who+'?'))return;
+  b.disabled=true;
+  try{
+    const fresh=await api(url('sub/'+id));
+    const body=x=='off'?{until:0,start:0}:{until:Math.max(Date.now(),ends(fresh))+n*DAY};
+    await api(url('sub/'+id),{method:'PATCH',body:JSON.stringify(body)});await load();
+  }catch(_){b.disabled=false;alert('Gagal. Masuk ulang lalu coba lagi.')}
+});
+loginView();
+</script></html>
