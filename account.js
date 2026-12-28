@@ -154,7 +154,7 @@ function payScreen(early){
    pk('bulanan','Bulanan',CFG.bulanan,'')+pk('tahunan','Tahunan',CFG.tahunan,save_>0?' (hemat '+rp(save_)+')':'')+
    `<div class="pay">Bayar ke ${esc(CFG.metode)}<b>${esc(CFG.nomor)}</b>a.n. ${esc(CFG.atasNama)}</div>
    <a class="btn wa" id="gwa" href="${waLink()}" target="_blank" rel="noopener">Kirim Bukti Bayar via WhatsApp</a>
-   <p>Akun diaktifkan setelah pembayaran dicek.</p>`+
+   <p>Akun diaktifkan setelah pembayaran dicek.</p><p style="font-size:12px">Bantuan: ${esc(CFG.email)}</p>`+
    `<button class="link" data-g="${early?'tutup':'keluar'}">${early?'Tutup':'Keluar'}</button>`);
 }
 function gate(){

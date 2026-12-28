@@ -1,9 +1,10 @@
-/* PENGATURAN DailyKas - ganti contoh di bawah sebelum dijual */
+/* PENGATURAN DailyKas - nomor bayar dan kontak penjual */
 window.DK = {
-  whatsapp: '628000000000',          // nomor WA penjual, awali 62 (contoh)
-  metode: 'DANA',                    // cara bayar (contoh)
-  nomor: '08XX-XXXX-XXXX',           // nomor tujuan bayar (contoh)
-  atasNama: 'Nama Anda',             // (contoh)
+  whatsapp: '6281993175449',   // nomor WA penjual, awali 62
+  metode: 'BSI',   // cara bayar
+  nomor: '7256117748',   // nomor rekening tujuan
+  atasNama: 'Farid',   // nama pemilik rekening
+  email: 'riidzcc2@gmail.com',     // kontak penjual
   bulanan: 10000,
   tahunan: 100000,
   hariCoba: 3,                       // kalau diubah, Rules database juga harus diubah
