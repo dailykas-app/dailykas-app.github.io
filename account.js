@@ -34,10 +34,13 @@ const tgl=ms=>new Date(ms).toLocaleDateString('id-ID',{day:'numeric',month:'long
 function status(){
   if(!active())return'Masa aktif habis';
   const n=Math.ceil((until()-now())/DAY);
-  return C.until&&C.until>now()?'Aktif sampai '+tgl(C.until):'Coba gratis · sisa '+n+' hari';
+  return premium()?'Premium sampai '+tgl(C.until):'Coba gratis · sisa '+n+' hari';
 }
 window.accStatus=status;
-
+const premium=()=>!!C.until&&C.until>now();
+/* bulatan di ikon setelan: merah = gratis, hijau = berlangganan */
+window.accPro=premium;
+function paintDot(){const d=document.getElementById('pdot');if(d)d.setAttribute('fill',premium()?'#1FB565':'#FF3B47')}
 async function refreshSub(){
   const u=await url('sub/'+C.uid);
   let s=await api(u);
@@ -103,8 +106,10 @@ async function sync(){
 const soon=()=>{clearTimeout(tmr);tmr=setTimeout(sync,0)};
 async function check(){
   if(!C.rt)return;
+  const lama=C.until||0;
   try{await refreshSub()}catch(e){if(/TOKEN_EXPIRED|USER_|INVALID_REFRESH/.test(e.message)){logout();return}}
   gate();
+  if(C.until>lama&&premium())toast('Akun Premium aktif sampai '+tgl(C.until));
 }
 function logout(){C={email:C.email};keep();location.reload()}
 
@@ -158,11 +163,12 @@ function payScreen(early){
    `<button class="link" data-g="${early?'tutup':'keluar'}">${early?'Tutup':'Keluar'}</button>`);
 }
 function gate(){
+  paintDot();
   if(!C.rt){if(!['masuk','daftar','lupa'].includes(screen))authScreen('masuk');return}
   if(active()){if(screen&&screen!='bayar')hide()}
   else if(screen!=(C.checked?'kunci':'tunggu'))payScreen(false);
 }
-function paintName(){const n=$('.nm');if(n)n.textContent=C.name||''}
+function paintName(){const n=$('.nm');if(n)n.textContent=C.name||'';paintDot()}
 
 async function enter(j,name){
   C={uid:j.localId,email:j.email,id:j.idToken,rt:j.refreshToken,exp:Date.now()+(Number(j.expiresIn)-60)*1000,name:name||j.displayName||''};
@@ -209,6 +215,7 @@ document.addEventListener('click',async e=>{
   }catch(x){b.disabled=false;say(why(x.message))}
 });
 function account(){
+  if(C.rt&&Date.now()-(C.checked||0)>5000)check();
   dlg(`<h3>Akun & Langganan</h3><p class="sm" style="margin:0 0 4px">${esc(C.email)}</p><p style="margin:0 0 14px;font-weight:800">${esc(status())}</p>
   ${bio||lockId()?`<div class="bt s" style="margin-bottom:8px"><button class="b1" data-g="kunci">Kunci sidik jari / wajah: ${lockId()?'Nyala':'Mati'}</button></div>`:''}
   <div class="bt"><button class="b1" data-a="cl">Tutup</button><button class="b2" data-g="bayar">Berlangganan</button></div>
@@ -260,7 +267,7 @@ paintName();gate();
 addEventListener('dk-save',()=>{if(active())soon()});
 const wake=()=>{if(document.hidden)return;gate();if(C.rt&&(!C.checked||Date.now()-C.checked>60000||!active()))check().then(soon);else soon()};
 document.addEventListener('visibilitychange',wake);addEventListener('online',wake);addEventListener('focus',wake);addEventListener('pagehide',sync);
-setInterval(()=>{if(!document.hidden){if(C.rt){C.seen=now();keep()}gate();sync()}},5000);
+setInterval(()=>{if(!document.hidden){if(C.rt){C.seen=now();keep();if(Date.now()-(C.checked||0)>30000)check()}gate();sync()}},5000);
 if(C.rt)check().then(soon);
 setInterval(()=>{if(!document.hidden&&C.rt&&!active())check().then(()=>{if(active()){render();soon()}})},10000);
 })();
